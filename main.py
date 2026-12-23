@@ -1,30 +1,59 @@
 #!/usr/bin/env python3
-"""Everything Hit Snooze — one-line entry for make.fun.
+"""Everything Hit Snooze.
 
-Writes exactly one line (at most 280 characters) to entry.txt in
-$MAKEFUN_OUTPUT_DIR (default /output) and prints it. Pure Python
-standard library, deterministic, no network.
+Alarm, bus, and optimism all overslept together. The program
+checks that the excuse is one tidy line, drops it into
+entry.txt inside the harness output directory, and prints it.
+Standard library only, with no clock or network involved.
 """
+
 import os
-from pathlib import Path
+import sys
 
-LINE = "I'm late because my alarm, my bus, and my last shred of optimism all hit snooze at the same time — I arrived the moment one of us believed in me again."
-MAX_CHARS = 280
+APOLOGY = (
+    "I'm late because my alarm, my bus, and my last shred "
+    "of optimism all hit snooze at the same time — I arrived "
+    "the moment one of us believed in me again."
+)
+CEILING = 280
 
 
-def main() -> None:
-    assert 1 <= len(LINE) <= MAX_CHARS, f"line is {len(LINE)} chars, limit {MAX_CHARS}"
-    assert "\n" not in LINE and LINE == LINE.strip(), "one clean line only"
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
+def inspect(text):
+    """One line, trimmed, non-empty, and under the ceiling."""
+    if len(text) > CEILING:
+        raise ValueError("apology runs long: %d chars" % len(text))
+    if not text or text.strip() != text:
+        raise ValueError("apology needs trimming")
+    if "\n" in text or "\r" in text:
+        raise ValueError("apology must not break lines")
+    return text
+
+
+def entry_location():
+    """Path of entry.txt for the current harness settings."""
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    return os.path.join(folder, "entry.txt")
+
+
+def write_out(text, path):
+    """Persist the apology, creating its folder if missing."""
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as out:
+        out.write(text)
+
+
+def start():
+    # Inspect before writing so entry.txt is never half-valid.
+    apology = inspect(APOLOGY)
     try:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "entry.txt").write_text(LINE, encoding="utf-8")
+        write_out(apology, entry_location())
     except OSError:
-        fallback = Path("./output")
-        fallback.mkdir(parents=True, exist_ok=True)
-        (fallback / "entry.txt").write_text(LINE, encoding="utf-8")
-    print(LINE)
+        write_out(apology, os.path.join("output", "entry.txt"))
+    print(apology)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(start())
